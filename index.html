@@ -1,0 +1,1433 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ЦОД // ОС — Симулятор дата-центра</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-base: #0B0C0E;
+      --bg-panel: #131519;
+      --bg-card: #181B20;
+      --bg-elevated: #20242B;
+      --border: #272B33;
+      --border-strong: #363C47;
+      --text-main: #F3F4F6;
+      --text-dim: #9CA3AF;
+      --text-muted: #6B7280;
+      --amber: #F59E0B;
+      --amber-dim: rgba(245, 158, 11, 0.15);
+      --green: #10B981;
+      --green-dim: rgba(16, 185, 129, 0.14);
+      --red: #EF4444;
+      --red-dim: rgba(239, 68, 68, 0.16);
+      --cyan: #38BDF8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      background: var(--bg-base);
+      color: var(--text-main);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      min-height: 100vh;
+      touch-action: manipulation;
+      overflow-x: hidden;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+    }
+
+    button {
+      font-family: inherit;
+      touch-action: manipulation;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ШАПКА */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(11, 12, 14, 0.95);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .tg-profile {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .tg-avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--amber);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .tg-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .tg-meta {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .tg-name {
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tg-rank {
+      font-size: 11px;
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 6px var(--green);
+      flex-shrink: 0;
+    }
+
+    .status-dot.tripped {
+      background: var(--red);
+      box-shadow: 0 0 6px var(--red);
+    }
+
+    .audio-controls {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+      height: 32px;
+      padding: 0 9px;
+      border-radius: 7px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .icon-btn.active {
+      border-color: var(--amber);
+      color: var(--amber);
+      background: var(--amber-dim);
+    }
+
+    /* ТЕЛЕМЕТРИЯ */
+    .telemetry-wrap {
+      padding: 12px 14px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .balance-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .bal-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+    }
+
+    .bal-value {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .rate-pill {
+      text-align: right;
+    }
+
+    .rate-val {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--green);
+    }
+
+    .rate-sub {
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    .meters-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .meter-box {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 11px;
+    }
+
+    .meter-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-bottom: 6px;
+    }
+
+    .meter-bar {
+      height: 5px;
+      background: var(--bg-base);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 24%;
+      background: var(--green);
+      transition: width 0.2s, background-color 0.2s;
+    }
+
+    /* СОБЫТИЯ */
+    .event-banner {
+      margin: 0 14px 8px;
+      background: var(--amber-dim);
+      border: 1px solid var(--amber);
+      border-radius: 8px;
+      padding: 8px 12px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+    }
+
+    .event-banner.visible {
+      display: flex;
+    }
+
+    .event-banner.danger {
+      background: var(--red-dim);
+      border-color: var(--red);
+    }
+
+    /* КОНТЕНТ ВКЛАДОК */
+    .content {
+      flex: 1;
+      padding: 4px 14px 88px;
+    }
+
+    .tab-view {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .tab-view.active {
+      display: flex;
+    }
+
+    /* СТОЙКА */
+    .rack-unit {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+
+    .rack-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .rack-title {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+    }
+
+    .leds-strip {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 5px;
+      margin-bottom: 10px;
+    }
+
+    .led-cell {
+      height: 6px;
+      border-radius: 2px;
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      transition: background-color 0.25s, box-shadow 0.25s;
+    }
+
+    .led-cell.on {
+      background: var(--green);
+      border-color: var(--green);
+      box-shadow: 0 0 6px rgba(16, 185, 129, 0.45);
+    }
+
+    .led-cell.warn {
+      background: var(--amber);
+      border-color: var(--amber);
+    }
+
+    .led-cell.err {
+      background: var(--red);
+      border-color: var(--red);
+    }
+
+    .fans-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .fan-slot {
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .fan-svg {
+      width: 26px;
+      height: 26px;
+      color: var(--text-dim);
+      animation: spin 2s linear infinite;
+    }
+
+    .fan-svg.stopped {
+      animation-play-state: paused;
+      color: var(--red);
+    }
+
+    @keyframes spin {
+      100% { transform: rotate(360deg); }
+    }
+
+    .fan-rpm {
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    .breaker-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      border-radius: 9px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .breaker-box.tripped {
+      border-color: var(--red);
+      background: var(--red-dim);
+    }
+
+    .breaker-btn {
+      padding: 9px 12px;
+      border-radius: 7px;
+      border: 1px solid var(--green);
+      background: var(--green-dim);
+      color: var(--green);
+      font-weight: 700;
+      font-size: 11px;
+      cursor: pointer;
+      min-width: 112px;
+    }
+
+    .breaker-box.tripped .breaker-btn {
+      border-color: var(--red);
+      background: var(--red);
+      color: #fff;
+    }
+
+    /* РУЧНОЙ ЗАПУСК ПАКЕТА */
+    .manual-wrap {
+      position: relative;
+    }
+
+    .manual-btn {
+      width: 100%;
+      padding: 15px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--amber);
+      background: linear-gradient(180deg, rgba(245, 158, 11, 0.22), rgba(245, 158, 11, 0.08));
+      color: var(--text-main);
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .manual-btn:active {
+      transform: scale(0.985);
+    }
+
+    .float-pop {
+      position: absolute;
+      right: 16px;
+      top: -6px;
+      color: var(--amber);
+      font-weight: 700;
+      font-size: 13px;
+      pointer-events: none;
+      animation: floatUp 0.65s ease-out forwards;
+    }
+
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translateY(0); }
+      100% { opacity: 0; transform: translateY(-24px); }
+    }
+
+    /* ПРОФИЛИ НАГРУЗКИ */
+    .modes-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+
+    .mode-btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      text-align: left;
+      cursor: pointer;
+      color: var(--text-main);
+    }
+
+    .mode-btn.active {
+      border-color: var(--amber);
+      background: var(--amber-dim);
+    }
+
+    .mode-name {
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+
+    .mode-desc {
+      font-size: 10px;
+      color: var(--text-dim);
+    }
+
+    /* ЖУРНАЛ ТЕЛЕМЕТРИИ */
+    .log-box {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 11px;
+      font-size: 11px;
+      color: var(--text-dim);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .log-line {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .log-line.warn { color: var(--amber); }
+    .log-line.err { color: var(--red); }
+    .log-line.ok { color: var(--green); }
+
+    /* КАРТОЧКИ */
+    .section-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .item-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .item-title {
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .item-badge {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: var(--bg-elevated);
+      color: var(--amber);
+      border: 1px solid var(--border-strong);
+      flex-shrink: 0;
+    }
+
+    .item-specs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .item-actions {
+      display: flex;
+      gap: 7px;
+    }
+
+    .buy-btn {
+      flex: 1;
+      padding: 10px 11px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .buy-btn.affordable {
+      border-color: var(--amber);
+      background: var(--amber-dim);
+      color: var(--amber);
+    }
+
+    .buy-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .toggle-pwr {
+      padding: 9px 11px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-card);
+      color: var(--green);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .toggle-pwr.off {
+      color: var(--text-muted);
+    }
+
+    .prog-track {
+      height: 6px;
+      background: var(--bg-base);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .prog-fill {
+      height: 100%;
+      background: var(--amber);
+      transition: width 0.25s;
+    }
+
+    /* НИЖНЯЯ НАВИГАЦИЯ */
+    .navbar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 40;
+      background: rgba(11, 12, 14, 0.97);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      padding: 6px 8px;
+      gap: 5px;
+    }
+
+    .nav-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 10px 4px;
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .nav-btn.active {
+      background: var(--bg-panel);
+      border-color: var(--amber);
+      color: var(--amber);
+    }
+
+    /* МОДАЛКА */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(0, 0, 0, 0.84);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 18px;
+      width: 100%;
+      max-width: 340px;
+      text-align: center;
+    }
+
+    .modal-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .modal-text {
+      font-size: 13px;
+      color: var(--text-dim);
+      margin-bottom: 16px;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="tg-profile">
+      <div class="tg-avatar" id="tgAvatar">ОС</div>
+      <div class="tg-meta">
+        <div class="tg-name" id="tgName">Оператор ЦОД</div>
+        <div class="tg-rank">
+          <span class="status-dot" id="sysDot"></span>
+          <span id="sysStatusText">УЗЕЛ В СЕТИ • УР. 1</span>
+        </div>
+      </div>
+    </div>
+    <div class="audio-controls">
+      <button type="button" class="icon-btn active" id="btnMusic" data-act="music">♪ Фон</button>
+      <button type="button" class="icon-btn active" id="btnSfx" data-act="sfx">Звук</button>
+    </div>
+  </header>
+
+  <section class="telemetry-wrap">
+    <div class="balance-card">
+      <div>
+        <div class="bal-label">Баланс пула</div>
+        <div class="bal-value mono" id="uiBalance">$20.00</div>
+      </div>
+      <div class="rate-pill">
+        <div class="rate-val mono" id="uiIncome">+$0.00 / сек</div>
+        <div class="rate-sub mono" id="uiBoostBadge">Множитель: x1.0</div>
+      </div>
+    </div>
+
+    <div class="meters-grid">
+      <div class="meter-box">
+        <div class="meter-head">
+          <span>Температура</span>
+          <span class="mono" id="uiTempText">24°C / 100°C</span>
+        </div>
+        <div class="meter-bar"><div class="meter-fill" id="uiTempBar"></div></div>
+      </div>
+      <div class="meter-box">
+        <div class="meter-head">
+          <span>Нагрузка сети</span>
+          <span class="mono" id="uiPowerText">0.0 / 5 кВт</span>
+        </div>
+        <div class="meter-bar"><div class="meter-fill" id="uiPowerBar"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="event-banner" id="eventBanner">
+    <div>
+      <strong id="eventTitle">Событие</strong>
+      <div id="eventDesc" style="font-size:11px; color:var(--text-dim);">Описание</div>
+    </div>
+    <span class="mono" id="eventTimer" style="font-weight:700;">15с</span>
+  </div>
+
+  <main class="content">
+    <!-- 1. СТОЙКА -->
+    <div class="tab-view active" id="tab-rack">
+      <div class="rack-unit">
+        <div class="rack-header">
+          <span class="rack-title">Стойка #01 • Телеметрия</span>
+          <span class="mono" style="font-size:11px; color:var(--cyan);" id="uiCoolCap">Отвод: 15 Вт</span>
+        </div>
+
+        <div class="leds-strip" id="rackLeds"></div>
+
+        <div class="fans-row">
+          <div class="fan-slot"><svg class="fan-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 3a4 4 0 0 1 3.5 6M21 12a4 4 0 0 1-6 3.5M12 21a4 4 0 0 1-3.5-6M3 12a4 4 0 0 1 6-3.5"/></svg><span class="fan-rpm mono">FAN-1</span></div>
+          <div class="fan-slot"><svg class="fan-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 3a4 4 0 0 1 3.5 6M21 12a4 4 0 0 1-6 3.5M12 21a4 4 0 0 1-3.5-6M3 12a4 4 0 0 1 6-3.5"/></svg><span class="fan-rpm mono">FAN-2</span></div>
+          <div class="fan-slot"><svg class="fan-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 3a4 4 0 0 1 3.5 6M21 12a4 4 0 0 1-6 3.5M12 21a4 4 0 0 1-3.5-6M3 12a4 4 0 0 1 6-3.5"/></svg><span class="fan-rpm mono">FAN-3</span></div>
+          <div class="fan-slot"><svg class="fan-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 3a4 4 0 0 1 3.5 6M21 12a4 4 0 0 1-6 3.5M12 21a4 4 0 0 1-3.5-6M3 12a4 4 0 0 1 6-3.5"/></svg><span class="fan-rpm mono">FAN-4</span></div>
+        </div>
+
+        <div class="breaker-box" id="breakerBox">
+          <div>
+            <div style="font-size:12px; font-weight:700;" id="breakerTitle">Вводной автомат: ВКЛ</div>
+            <div style="font-size:11px; color:var(--text-dim);" id="breakerSub">Защита от перегрузки и 100°C</div>
+          </div>
+          <button type="button" class="breaker-btn mono" id="breakerBtn" data-act="breaker">ОТКЛЮЧИТЬ</button>
+        </div>
+      </div>
+
+      <div class="manual-wrap" id="manualWrap">
+        <button type="button" class="manual-btn" data-act="compute">
+          <span>⚡ Выполнить пакет вычислений</span>
+          <span class="mono" style="color:var(--amber);" id="uiClickReward">+$1.00</span>
+        </button>
+      </div>
+
+      <div class="section-label">Профиль нагрузки пула</div>
+      <div class="modes-grid" id="modesGrid"></div>
+
+      <div class="section-label">Журнал событий стойки</div>
+      <div class="log-box mono" id="sysLog"></div>
+    </div>
+
+    <!-- 2. ЖЕЛЕЗО -->
+    <div class="tab-view" id="tab-hardware">
+      <div class="section-label">Вычислительные узлы (8 уровней)</div>
+      <div id="hardwareList" style="display:flex; flex-direction:column; gap:8px;"></div>
+    </div>
+
+    <!-- 3. ИНЖЕНЕРИЯ -->
+    <div class="tab-view" id="tab-eng">
+      <div class="section-label">Инфраструктура объекта</div>
+      <div id="infraList" style="display:flex; flex-direction:column; gap:8px;"></div>
+      <div class="section-label">Инженерные модули</div>
+      <div id="modulesList" style="display:flex; flex-direction:column; gap:8px;"></div>
+    </div>
+
+    <!-- 4. КОНТРАКТЫ -->
+    <div class="tab-view" id="tab-contracts">
+      <div class="section-label">Протоколы ускорения (Adsgram Ready)</div>
+      <div class="item-card">
+        <div class="item-top">
+          <div>
+            <div class="item-title">Турбо-контракт x2 на 60 секунд</div>
+            <div style="font-size:11px; color:var(--text-dim); margin-top:2px;">Удваивает чистый доход всех стоек</div>
+          </div>
+          <span class="item-badge mono">x2.0</span>
+        </div>
+        <button type="button" class="buy-btn affordable" data-act="ad" data-type="boost">
+          <span>Смотреть спонсорский блок</span>
+          <span class="mono">АКТИВИРОВАТЬ</span>
+        </button>
+      </div>
+
+      <div class="item-card">
+        <div class="item-top">
+          <div>
+            <div class="item-title">Аварийная продувка + грант</div>
+            <div style="font-size:11px; color:var(--text-dim); margin-top:2px;">Сброс температуры до 24°C и +45 сек дохода</div>
+          </div>
+          <span class="item-badge mono">24°C</span>
+        </div>
+        <button type="button" class="buy-btn affordable" data-act="ad" data-type="cool">
+          <span>Смотреть спонсорский блок</span>
+          <span class="mono">ЗАПУСТИТЬ</span>
+        </button>
+      </div>
+
+      <div class="section-label">Инженерные контракты</div>
+      <div id="contractsList" style="display:flex; flex-direction:column; gap:8px;"></div>
+    </div>
+  </main>
+
+  <nav class="navbar">
+    <button type="button" class="nav-btn active" data-act="tab" data-tab="rack">СТОЙКА</button>
+    <button type="button" class="nav-btn" data-act="tab" data-tab="hardware">ЖЕЛЕЗО</button>
+    <button type="button" class="nav-btn" data-act="tab" data-tab="eng">ИНЖЕНЕРИЯ</button>
+    <button type="button" class="nav-btn" data-act="tab" data-tab="contracts">КОНТРАКТЫ</button>
+  </nav>
+
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal-card">
+      <div class="modal-title" id="modalTitle">Протокол</div>
+      <div class="modal-text" id="modalText">Подготовка...</div>
+      <button type="button" class="buy-btn affordable" id="modalCloseBtn" style="width:100%; justify-content:center;" data-act="close-modal">Продолжить</button>
+    </div>
+  </div>
+
+  <script>
+    const CONFIG = {
+      modes: [
+        { id: 'eco', name: 'Эко-режим', incomeMult: 0.7, heatMult: 0.55, powerMult: 0.65, desc: '-35% к нагреву и сети' },
+        { id: 'std', name: 'Стандарт', incomeMult: 1.0, heatMult: 1.0, powerMult: 1.0, desc: 'Штатный баланс пула' },
+        { id: 'ai', name: 'Обучение ИИ', incomeMult: 1.45, heatMult: 1.5, powerMult: 1.35, desc: '+45% доход, выше нагрев' },
+        { id: 'oc', name: 'Разгон 120%', incomeMult: 2.1, heatMult: 2.35, powerMult: 1.8, desc: 'Макс. профит, риск сбоя' }
+      ],
+      hardware: [
+        { id: 'old_pc', name: 'Б/у системник', baseCost: 15, income: 1.2, power: 0.4, heat: 0.8 },
+        { id: 'gpu_rig', name: 'Ферма 6x GPU', baseCost: 120, income: 9.5, power: 1.8, heat: 3.2 },
+        { id: 'blade_1u', name: 'Сервер 1U Blade', baseCost: 850, income: 62, power: 5.5, heat: 9.5 },
+        { id: 'rack_42u', name: 'Стойка 42U Pro', baseCost: 5400, income: 380, power: 18, heat: 28 },
+        { id: 'asic_pod', name: 'Контейнер ASIC', baseCost: 32000, income: 2150, power: 55, heat: 82 },
+        { id: 'h100_node', name: 'Кластер GPU H100', baseCost: 190000, income: 12400, power: 160, heat: 230 },
+        { id: 'quantum', name: 'Квантовый модуль', baseCost: 1150000, income: 74000, power: 420, heat: 590 },
+        { id: 'orbital', name: 'Орбитальный узел', baseCost: 7500000, income: 460000, power: 1100, heat: 1450 }
+      ],
+      cooling: [
+        { name: 'Базовый кулер', cost: 0, cap: 15 },
+        { name: 'Приточная вентиляция', cost: 90, cap: 55 },
+        { name: 'Прецизионный кондиционер', cost: 650, cap: 190 },
+        { name: 'Холодный коридор', cost: 4200, cap: 620 },
+        { name: 'Жидкостный контур СВО', cost: 28000, cap: 1900 },
+        { name: 'Иммерсионные ванны', cost: 175000, cap: 5800 },
+        { name: 'Криогенный контур', cost: 1100000, cap: 18000 }
+      ],
+      grid: [
+        { name: 'Квартирный щиток 5 кВт', cost: 0, cap: 5 },
+        { name: 'Ввод 3 фазы 15 кВт', cost: 110, cap: 22 },
+        { name: 'Щит АВР 50 кВт', cost: 780, cap: 75 },
+        { name: 'Шинопровод 160 кВт', cost: 5100, cap: 240 },
+        { name: 'Своя ТП 630 кВт', cost: 34000, cap: 750 },
+        { name: 'Подстанция 2.5 МВт', cost: 210000, cap: 2400 },
+        { name: 'Прямой ввод ГЭС 10 МВт', cost: 1350000, cap: 8000 }
+      ],
+      modules: [
+        { id: 'undervolt', name: 'Андервольтинг BIOS', cost: 450, desc: '-20% энергопотребления всех стоек' },
+        { id: 'liquid_metal', name: 'Жидкий металл', cost: 2200, desc: '-25% тепловыделения оборудования' },
+        { id: 'auto_recloser', name: 'Авто-взвод АПВ', cost: 9500, desc: 'Сам взводит автомат через 4 сек после сбоя' },
+        { id: 'ai_balancer', name: 'ИИ-балансировщик пула', cost: 42000, desc: '+30% к чистому доходу всех узлов' },
+        { id: 'ups_bank', name: 'Магистральный ИБП', cost: 85000, desc: '+25% к запасу прочности электросети' },
+        { id: 'raid_cache', name: 'RAID-кэш телеметрии', cost: 160000, desc: 'Оффлайн-доход растёт до 90% и до 8 часов' }
+      ],
+      events: [
+        { title: 'Скачок напряжения в сети', desc: 'Нагрузка +25% на 16 сек', powerMult: 1.25, heatMult: 1.1, incomeMult: 1.0, danger: true },
+        { title: 'Срочный заказ на рендер', desc: 'Доход пула +60% на 16 сек!', powerMult: 1.1, heatMult: 1.15, incomeMult: 1.6, danger: false },
+        { title: 'Забились пылевые фильтры', desc: 'Тепловыделение +30% на 16 сек', powerMult: 1.0, heatMult: 1.3, incomeMult: 1.0, danger: true }
+      ]
+    };
+
+    const AudioEngine = {
+      ctx: null, sfx: true, music: true, timer: null, step: 0,
+      init() {
+        try {
+          if (!this.ctx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) this.ctx = new Ctx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+          if (this.music && !this.timer) this.startLoop();
+        } catch (e) {}
+      },
+      toggleMusic() {
+        this.init();
+        this.music = !this.music;
+        document.getElementById('btnMusic').classList.toggle('active', this.music);
+        if (this.music) this.startLoop();
+        else { clearInterval(this.timer); this.timer = null; }
+      },
+      toggleSfx() {
+        this.init();
+        this.sfx = !this.sfx;
+        document.getElementById('btnSfx').classList.toggle('active', this.sfx);
+      },
+      startLoop() {
+        if (this.timer) clearInterval(this.timer);
+        const notes = [110, 130.81, 146.83, 164.81, 146.83, 130.81, 98.0, 110];
+        this.timer = setInterval(() => {
+          try {
+            if (!this.music || !this.ctx || this.ctx.state !== 'running') return;
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(notes[this.step % notes.length], now);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.exponentialRampToValueAtTime(0.022, now + 0.08);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
+            osc.connect(gain); gain.connect(this.ctx.destination);
+            osc.start(now); osc.stop(now + 0.6);
+            this.step++;
+          } catch (e) {}
+        }, 620);
+      },
+      beep(freq = 520, dur = 0.06, type = 'sine', vol = 0.05) {
+        if (!this.sfx) return;
+        try {
+          this.init();
+          if (!this.ctx || this.ctx.state !== 'running') return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+          osc.connect(gain); gain.connect(this.ctx.destination);
+          osc.start(now); osc.stop(now + dur + 0.01);
+        } catch (e) {}
+      }
+    };
+
+    const State = {
+      data: {
+        balance: 20, totalEarned: 20, temp: 24, tripped: false, recloserTimer: 0,
+        mode: 'std', coolingLvl: 0, gridLvl: 0, hwCount: {}, hwEnabled: {},
+        modules: {}, contractsClaimed: {}, adBoostSec: 0, lastSave: Date.now()
+      },
+      num(v, fb = 0) { const n = Number(v); return Number.isFinite(n) && n >= 0 ? n : fb; },
+      load() {
+        try {
+          const raw = localStorage.getItem('cod_os_save_v3');
+          if (!raw) return;
+          const p = JSON.parse(raw);
+          const d = this.data;
+          d.balance = this.num(p.balance, 20);
+          d.totalEarned = this.num(p.totalEarned, d.balance);
+          d.temp = Math.min(100, Math.max(24, this.num(p.temp, 24)));
+          d.tripped = Boolean(p.tripped);
+          d.mode = CONFIG.modes.some(m => m.id === p.mode) ? p.mode : 'std';
+          d.coolingLvl = Math.min(CONFIG.cooling.length - 1, Math.floor(this.num(p.coolingLvl, 0)));
+          d.gridLvl = Math.min(CONFIG.grid.length - 1, Math.floor(this.num(p.gridLvl, 0)));
+          d.hwCount = p.hwCount || {};
+          d.hwEnabled = p.hwEnabled || {};
+          d.modules = p.modules || {};
+          d.contractsClaimed = p.contractsClaimed || {};
+          d.lastSave = this.num(p.lastSave, Date.now());
+        } catch (e) {}
+      },
+      save() {
+        this.data.lastSave = Date.now();
+        try { localStorage.setItem('cod_os_save_v3', JSON.stringify(this.data)); } catch (e) {}
+      }
+    };
+
+    const Game = {
+      activeEvent: null, eventTime: 0, eventCooldown: 25,
+      hwCost(item) { return item.baseCost * Math.pow(1.16, State.num(State.data.hwCount[item.id], 0)); },
+      telemetry() {
+        const d = State.data;
+        const m = CONFIG.modes.find(x => x.id === d.mode) || CONFIG.modes[1];
+        let inc = 0, pwr = 0, heat = 0;
+        for (const h of CONFIG.hardware) {
+          const c = State.num(d.hwCount[h.id], 0);
+          if (c > 0 && d.hwEnabled[h.id] !== false) {
+            inc += h.income * c; pwr += h.power * c; heat += h.heat * c;
+          }
+        }
+        const mult = m.incomeMult * (d.modules.ai_balancer ? 1.3 : 1) * (d.adBoostSec > 0 ? 2 : 1) * (this.activeEvent ? this.activeEvent.incomeMult : 1);
+        const baseGrid = CONFIG.grid[d.gridLvl].cap;
+        return {
+          incomePerSec: d.tripped ? 0 : inc * mult,
+          powerDraw: pwr * m.powerMult * (d.modules.undervolt ? 0.8 : 1) * (this.activeEvent ? this.activeEvent.powerMult : 1),
+          gridCap: d.modules.ups_bank ? Math.round(baseGrid * 1.25) : baseGrid,
+          heatGen: heat * m.heatMult * (d.modules.liquid_metal ? 0.75 : 1) * (this.activeEvent ? this.activeEvent.heatMult : 1),
+          coolCap: CONFIG.cooling[d.coolingLvl].cap,
+          totalMult: mult,
+          clickReward: Math.max(1, (1 + inc * 0.12) * (d.adBoostSec > 0 ? 2 : 1))
+        };
+      },
+      compute() {
+        AudioEngine.init();
+        if (State.data.tripped) {
+          AudioEngine.beep(180, 0.12, 'sawtooth', 0.08);
+          UI.log('Отказ пуска: взведите вводной автомат!', 'err');
+          return;
+        }
+        const t = this.telemetry();
+        State.data.balance += t.clickReward;
+        State.data.totalEarned += t.clickReward;
+        State.data.temp = Math.min(100, State.data.temp + 0.6);
+        AudioEngine.beep(640, 0.04, 'triangle', 0.05);
+        UI.spawnFloat('+' + UI.fmt(t.clickReward));
+        UI.updateFast();
+      },
+      toggleBreaker() {
+        AudioEngine.init();
+        const d = State.data;
+        if (d.tripped) {
+          if (d.temp > 85) d.temp = 72;
+          d.tripped = false; d.recloserTimer = 0;
+          AudioEngine.beep(520, 0.09, 'square');
+          UI.log('Вводной автомат взведён вручную', 'ok');
+        } else {
+          d.tripped = true;
+          AudioEngine.beep(220, 0.09, 'square');
+          UI.log('Питание стойки отключено оператором', 'warn');
+        }
+        UI.renderAll();
+      },
+      setMode(id) {
+        AudioEngine.beep(480, 0.05);
+        State.data.mode = id;
+        const m = CONFIG.modes.find(x => x.id === id);
+        if (m) UI.log(`Профиль нагрузки: ${m.name}`);
+        UI.renderAll();
+      },
+      buyHw(id) {
+        const item = CONFIG.hardware.find(h => h.id === id);
+        if (!item) return;
+        const cost = this.hwCost(item);
+        if (State.data.balance < cost) return;
+        State.data.balance -= cost;
+        State.data.hwCount[id] = State.num(State.data.hwCount[id], 0) + 1;
+        if (State.data.hwEnabled[id] === undefined) State.data.hwEnabled[id] = true;
+        AudioEngine.beep(740, 0.08, 'triangle');
+        UI.log(`Подключен узел: ${item.name} (${State.data.hwCount[id]} шт.)`, 'ok');
+        UI.renderAll(); State.save();
+      },
+      toggleHw(id) {
+        const next = !(State.data.hwEnabled[id] !== false);
+        State.data.hwEnabled[id] = next;
+        AudioEngine.beep(400, 0.05);
+        const item = CONFIG.hardware.find(h => h.id === id);
+        if (item) UI.log(`${item.name}: питание ${next ? 'ВКЛ' : 'ВЫКЛ'}`);
+        UI.renderAll();
+      },
+      upInfra(type) {
+        const list = type === 'cooling' ? CONFIG.cooling : CONFIG.grid;
+        const key = type === 'cooling' ? 'coolingLvl' : 'gridLvl';
+        const lvl = State.data[key];
+        if (lvl >= list.length - 1 || State.data.balance < list[lvl + 1].cost) return;
+        State.data.balance -= list[lvl + 1].cost;
+        State.data[key] = lvl + 1;
+        AudioEngine.beep(820, 0.09, 'triangle');
+        UI.log(`Апгрейд: ${list[lvl + 1].name}`, 'ok');
+        UI.renderAll(); State.save();
+      },
+      buyMod(id) {
+        const mod = CONFIG.modules.find(m => m.id === id);
+        if (!mod || State.data.modules[id] || State.data.balance < mod.cost) return;
+        State.data.balance -= mod.cost;
+        State.data.modules[id] = true;
+        AudioEngine.beep(880, 0.1, 'triangle');
+        UI.log(`Установлен модуль: ${mod.name}`, 'ok');
+        UI.renderAll(); State.save();
+      },
+      claim(id, reward) {
+        if (State.data.contractsClaimed[id]) return;
+        State.data.contractsClaimed[id] = true;
+        State.data.balance += reward;
+        State.data.totalEarned += reward;
+        AudioEngine.beep(920, 0.12, 'triangle');
+        UI.log(`Выполнен контракт: +${UI.fmt(reward)}`, 'ok');
+        UI.renderAll(); State.save();
+      },
+      tick(dt) {
+        const d = State.data;
+        const t = this.telemetry();
+        if (d.adBoostSec > 0) d.adBoostSec = Math.max(0, d.adBoostSec - dt);
+
+        if (this.activeEvent) {
+          this.eventTime -= dt;
+          if (this.eventTime <= 0) {
+            this.activeEvent = null;
+            document.getElementById('eventBanner').classList.remove('visible');
+            UI.log('Параметры сети вернулись в норму');
+          } else {
+            document.getElementById('eventTimer').textContent = Math.ceil(this.eventTime) + 'с';
+          }
+        } else {
+          this.eventCooldown -= dt;
+          if (this.eventCooldown <= 0 && d.totalEarned > 60) {
+            this.eventCooldown = 45 + Math.random() * 25;
+            const ev = CONFIG.events[Math.floor(Math.random() * CONFIG.events.length)];
+            this.activeEvent = ev; this.eventTime = 16;
+            const b = document.getElementById('eventBanner');
+            document.getElementById('eventTitle').textContent = ev.title;
+            document.getElementById('eventDesc').textContent = ev.desc;
+            b.classList.toggle('danger', ev.danger);
+            b.classList.add('visible');
+            UI.log(`Событие: ${ev.title}`, ev.danger ? 'warn' : 'ok');
+          }
+        }
+
+        if (!d.tripped) {
+          d.balance += t.incomePerSec * dt;
+          d.totalEarned += t.incomePerSec * dt;
+          const netHeat = (t.heatGen - t.coolCap) * 0.18;
+          d.temp = netHeat > 0 ? Math.min(100, d.temp + netHeat * dt) : Math.max(24, d.temp - Math.max(1.8, Math.abs(netHeat) * 0.35) * dt);
+          if (d.temp >= 100 || t.powerDraw > t.gridCap) {
+            const reason = d.temp >= 100 ? 'перегрев 100°C' : 'перегрузка сети кВт';
+            d.tripped = true; d.recloserTimer = 4;
+            AudioEngine.beep(150, 0.25, 'sawtooth', 0.1);
+            UI.log(`АВАРИЯ: выбило автомат (${reason})`, 'err');
+            UI.renderAll();
+          }
+        } else {
+          d.temp = Math.max(24, d.temp - 3.2 * dt);
+          if (d.modules.auto_recloser && t.powerDraw <= t.gridCap && d.temp < 75) {
+            d.recloserTimer -= dt;
+            if (d.recloserTimer <= 0) {
+              d.tripped = false;
+              UI.log('АПВ: автомат автоматически взведён', 'ok');
+              UI.renderAll();
+            }
+          }
+        }
+        UI.updateFast();
+      },
+      calcOffline() {
+        const sec = Math.floor((Date.now() - State.data.lastSave) / 1000);
+        if (sec < 30 || State.data.tripped) return;
+        const maxSec = State.data.modules.raid_cache ? 28800 : 7200;
+        const capped = Math.min(sec, maxSec);
+        const earned = this.telemetry().incomePerSec * capped * (State.data.modules.raid_cache ? 0.9 : 0.5);
+        if (earned >= 1) {
+          State.data.balance += earned; State.data.totalEarned += earned;
+          UI.openModal('Оффлайн-отчёт ЦОД', `Пока пульт был закрыт (${Math.floor(capped / 60)} мин), ваши стойки добыли <b>${UI.fmt(earned)}</b>.`);
+        }
+      }
+    };
+
+    const AdBridge = {
+      ADSGRAM_BLOCK_ID: "",
+      trigger(type) {
+        AudioEngine.init();
+        if (window.Adsgram && this.ADSGRAM_BLOCK_ID) {
+          window.Adsgram.init({ blockId: this.ADSGRAM_BLOCK_ID }).show().then(() => this.reward(type)).catch(() => {});
+          return;
+        }
+        const btn = document.getElementById('modalCloseBtn');
+        btn.disabled = true;
+        let sec = 3;
+        UI.openModal('Спонсорский протокол', `Синхронизация канала... ${sec} сек.`);
+        const iv = setInterval(() => {
+          sec--;
+          if (sec > 0) document.getElementById('modalText').textContent = `Синхронизация канала... ${sec} сек.`;
+          else {
+            clearInterval(iv); btn.disabled = false; this.reward(type);
+            document.getElementById('modalText').textContent = 'Протокол выполнен! Бонус зачислен.';
+          }
+        }, 1000);
+      },
+      reward(type) {
+        if (type === 'boost') {
+          State.data.adBoostSec = 60;
+          UI.log('Активирован турбо-контракт x2 на 60 сек', 'ok');
+        } else if (type === 'cool') {
+          State.data.temp = 24; State.data.tripped = false;
+          const g = Math.max(50, Game.telemetry().incomePerSec * 45);
+          State.data.balance += g; State.data.totalEarned += g;
+          UI.log(`Аварийная продувка: 24°C и +${UI.fmt(g)}`, 'ok');
+        }
+        AudioEngine.beep(860, 0.12); UI.renderAll(); State.save();
+      }
+    };
+
+    const UI = {
+      logs: [],
+      fmt(n) {
+        if (n >= 1e9) return '$' + (n / 1e9).toFixed(2) + 'B';
+        if (n >= 1e6) return '$' + (n / 1e6).toFixed(2) + 'M';
+        if (n >= 1e4) return '$' + (n / 1e3).toFixed(1) + 'K';
+        return '$' + n.toFixed(2);
+      },
+      log(msg, type = '') {
+        const now = new Date();
+        const ts = now.toTimeString().slice(0, 8);
+        this.logs.unshift({ text: `[${ts}] ${msg}`, type });
+        if (this.logs.length > 5) this.logs.pop();
+        const box = document.getElementById('sysLog');
+        if (box) {
+          box.innerHTML = this.logs.map(l => `<div class="log-line ${l.type}">${l.text}</div>`).join('');
+        }
+      },
+      spawnFloat(text) {
+        const wrap = document.getElementById('manualWrap');
+        if (!wrap) return;
+        const el = document.createElement('div');
+        el.className = 'float-pop mono';
+        el.textContent = text;
+        wrap.appendChild(el);
+        setTimeout(() => el.remove(), 660);
+      },
+      initTg() {
+        try {
+          const tg = window.Telegram && window.Telegram.WebApp;
+          if (!tg) return;
+          tg.ready(); tg.expand();
+          const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
+          if (u) {
+            const name = [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username || 'Оператор';
+            document.getElementById('tgName').textContent = name;
+            const av = document.getElementById('tgAvatar');
+            const init = name.slice(0, 2).toUpperCase();
+            av.textContent = init;
+            if (u.photo_url) {
+              const img = document.createElement('img');
+              img.src = u.photo_url;
+              img.onerror = () => { av.textContent = init; };
+              av.innerHTML = ''; av.appendChild(img);
+            }
+          }
+        } catch (e) {}
+      },
+      switchTab(tabId, btn) {
+        AudioEngine.beep(420, 0.04);
+        document.querySelectorAll('.tab-view').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+        document.getElementById('tab-' + tabId).classList.add('active');
+        btn.classList.add('active');
+        this.renderAll();
+      },
+      openModal(title, html) {
+        document.getElementById('modalTitle').textContent = title;
+        document.getElementById('modalText').innerHTML = html;
+        document.getElementById('modalBackdrop').classList.add('open');
+      },
+      closeModal() { document.getElementById('modalBackdrop').classList.remove('open'); },
+      renderAll() {
+        const d = State.data;
+        document.getElementById('modesGrid').innerHTML = CONFIG.modes.map(m => `
+          <button type="button" class="mode-btn ${d.mode === m.id ? 'active' : ''}" data-act="mode" data-id="${m.id}">
+            <div class="mode-name">${m.name}</div><div class="mode-desc">${m.desc}</div>
+          </button>`).join('');
+
+        document.getElementById('hardwareList').innerHTML = CONFIG.hardware.map(h => {
+          const cnt = State.num(d.hwCount[h.id], 0);
+          const cost = Game.hwCost(h);
+          const en = d.hwEnabled[h.id] !== false;
+          return `<div class="item-card">
+            <div class="item-top"><div class="item-title">${h.name}</div><span class="item-badge mono">${cnt} шт.</span></div>
+            <div class="item-specs mono"><span style="color:var(--green);">+${this.fmt(h.income)}/с</span><span>⚡ ${h.power} кВт</span><span>🌡 +${h.heat} Вт</span></div>
+            <div class="item-actions">
+              <button type="button" class="buy-btn" data-act="buy-hw" data-id="${h.id}" data-cost="${cost}"><span>Купить узел</span><span class="mono">${this.fmt(cost)}</span></button>
+              ${cnt > 0 ? `<button type="button" class="toggle-pwr mono ${en ? '' : 'off'}" data-act="toggle-hw" data-id="${h.id}">${en ? 'ВКЛ' : 'ВЫКЛ'}</button>` : ''}
+            </div></div>`;
+        }).join('');
+
+        const cCur = CONFIG.cooling[d.coolingLvl], cNext = CONFIG.cooling[d.coolingLvl + 1];
+        const gCur = CONFIG.grid[d.gridLvl], gNext = CONFIG.grid[d.gridLvl + 1];
+        document.getElementById('infraList').innerHTML = `
+          <div class="item-card">
+            <div class="item-top"><div><div class="item-title">Охлаждение: ${cCur.name}</div><div style="font-size:11px;color:var(--text-dim);margin-top:2px;">Теплоотвод: ${cCur.cap} Вт</div></div><span class="item-badge mono">УР. ${d.coolingLvl + 1}/${CONFIG.cooling.length}</span></div>
+            ${cNext ? `<button type="button" class="buy-btn" data-act="up-infra" data-type="cooling" data-cost="${cNext.cost}"><span>→ ${cNext.name} (${cNext.cap} Вт)</span><span class="mono">${this.fmt(cNext.cost)}</span></button>` : `<div style="font-size:11px;color:var(--green);">Макс. уровень</div>`}
+          </div>
+          <div class="item-card">
+            <div class="item-top"><div><div class="item-title">Электрощит: ${gCur.name}</div><div style="font-size:11px;color:var(--text-dim);margin-top:2px;">Лимит: ${gCur.cap} кВт</div></div><span class="item-badge mono">УР. ${d.gridLvl + 1}/${CONFIG.grid.length}</span></div>
+            ${gNext ? `<button type="button" class="buy-btn" data-act="up-infra" data-type="grid" data-cost="${gNext.cost}"><span>→ ${gNext.name} (${gNext.cap} кВт)</span><span class="mono">${this.fmt(gNext.cost)}</span></button>` : `<div style="font-size:11px;color:var(--green);">Макс. уровень</div>`}
+          </div>`;
+
+        document.getElementById('modulesList').innerHTML = CONFIG.modules.map(m => {
+          const owned = Boolean(d.modules[m.id]);
+          return `<div class="item-card">
+            <div class="item-top"><div><div class="item-title">${m.name}</div><div style="font-size:11px;color:var(--text-dim);margin-top:2px;">${m.desc}</div></div><span class="item-badge mono">${owned ? 'АКТИВНО' : 'МОДУЛЬ'}</span></div>
+            ${owned ? '' : `<button type="button" class="buy-btn" data-act="buy-mod" data-id="${m.id}" data-cost="${m.cost}"><span>Установить модуль</span><span class="mono">${this.fmt(m.cost)}</span></button>`}
+          </div>`;
+        }).join('');
+
+        const units = Object.values(d.hwCount).reduce((a, b) => a + State.num(b, 0), 0);
+        const contracts = [
+          { id: 'c1', title: 'Первый запуск: заработать $100', cur: d.totalEarned, target: 100, reward: 60 },
+          { id: 'c2', title: 'Собрать стойку: купить 5 узлов железа', cur: units, target: 5, reward: 220 },
+          { id: 'c3', title: 'Инженер щита: улучшить ввод до 3 фаз', cur: d.gridLvl, target: 1, reward: 300 },
+          { id: 'c4', title: 'Масштаб пула: заработать $10,000', cur: d.totalEarned, target: 10000, reward: 3500 },
+          { id: 'c5', title: 'Крупный дата-центр: купить 25 узлов', cur: units, target: 25, reward: 15000 },
+          { id: 'c6', title: 'Криогенный цех: 4-й уровень охлаждения', cur: d.coolingLvl, target: 3, reward: 8000 },
+          { id: 'c7', title: 'ИТ-империя: заработать $1,000,000', cur: d.totalEarned, target: 1000000, reward: 250000 }
+        ];
+        document.getElementById('contractsList').innerHTML = contracts.map(c => {
+          const done = Boolean(d.contractsClaimed[c.id]);
+          const pct = Math.min(100, Math.floor((c.cur / c.target) * 100));
+          const ready = !done && c.cur >= c.target;
+          return `<div class="item-card">
+            <div class="item-top"><div class="item-title">${c.title}</div><span class="item-badge mono">${done ? 'ВЫПОЛНЕНО' : '+' + this.fmt(c.reward)}</span></div>
+            <div class="prog-track"><div class="prog-fill" style="width:${pct}%"></div></div>
+            ${ready ? `<button type="button" class="buy-btn affordable" data-act="claim" data-id="${c.id}" data-reward="${c.reward}"><span>Забрать награду</span><span class="mono">${this.fmt(c.reward)}</span></button>` : ''}
+          </div>`;
+        }).join('');
+
+        this.updateFast();
+      },
+      updateFast() {
+        const d = State.data;
+        const t = Game.telemetry();
+        document.getElementById('uiBalance').textContent = this.fmt(d.balance);
+        document.getElementById('uiIncome').textContent = `+${this.fmt(t.incomePerSec)} / сек`;
+        document.getElementById('uiBoostBadge').textContent = d.adBoostSec > 0 ? `ТУРБО x${t.totalMult.toFixed(1)} (${Math.ceil(d.adBoostSec)}с)` : `Множитель: x${t.totalMult.toFixed(1)}`;
+        document.getElementById('uiClickReward').textContent = `+${this.fmt(t.clickReward)}`;
+        document.getElementById('uiCoolCap').textContent = `Отвод: ${t.coolCap} Вт`;
+
+        document.getElementById('uiTempText').textContent = `${Math.round(d.temp)}°C / 100°C`;
+        const tb = document.getElementById('uiTempBar');
+        tb.style.width = Math.min(100, d.temp) + '%';
+        tb.style.backgroundColor = d.temp > 80 ? 'var(--red)' : (d.temp > 60 ? 'var(--amber)' : 'var(--green)');
+
+        const pPct = Math.min(100, (t.powerDraw / Math.max(1, t.gridCap)) * 100);
+        document.getElementById('uiPowerText').textContent = `${t.powerDraw.toFixed(1)} / ${t.gridCap} кВт`;
+        const pb = document.getElementById('uiPowerBar');
+        pb.style.width = pPct + '%';
+        pb.style.backgroundColor = pPct > 95 ? 'var(--red)' : (pPct > 75 ? 'var(--amber)' : 'var(--green)');
+
+        document.getElementById('sysDot').classList.toggle('tripped', d.tripped);
+        document.getElementById('sysStatusText').textContent = d.tripped ? 'АВАРИЯ • ВЫБИЛО АВТОМАТ' : `УЗЕЛ В СЕТИ • УР. ${1 + d.coolingLvl + d.gridLvl}`;
+
+        const bb = document.getElementById('breakerBox');
+        bb.classList.toggle('tripped', d.tripped);
+        document.getElementById('breakerTitle').textContent = d.tripped ? 'ВВОДНОЙ АВТОМАТ: ВЫБИЛО!' : 'Вводной автомат: ВКЛ';
+        document.getElementById('breakerBtn').textContent = d.tripped ? 'ВЗВЕСТИ' : 'ОТКЛЮЧИТЬ';
+
+        // Светодиоды стойки
+        const activeTypes = CONFIG.hardware.filter(h => State.num(d.hwCount[h.id], 0) > 0 && d.hwEnabled[h.id] !== false).length;
+        const ledsBox = document.getElementById('rackLeds');
+        if (ledsBox) {
+          let html = '';
+          for (let i = 0; i < 8; i++) {
+            let cls = 'led-cell';
+            if (d.tripped) cls += ' err';
+            else if (i < activeTypes) cls += (d.temp > 80 ? ' warn' : ' on');
+            html += `<div class="${cls}"></div>`;
+          }
+          ledsBox.innerHTML = html;
+        }
+
+        document.querySelectorAll('.fan-svg').forEach(f => {
+          f.classList.toggle('stopped', d.tripped);
+          f.style.animationDuration = Math.max(0.45, 2.2 - d.coolingLvl * 0.25) + 's';
+        });
+
+        document.querySelectorAll('.buy-btn[data-cost]').forEach(btn => {
+          const cost = Number(btn.dataset.cost);
+          const ok = d.balance >= cost;
+          btn.disabled = !ok;
+          btn.classList.toggle('affordable', ok);
+        });
+      }
+    };
+
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-act]');
+      if (!btn) return;
+      const act = btn.dataset.act;
+      if (act === 'tab') UI.switchTab(btn.dataset.tab, btn);
+      else if (act === 'music') AudioEngine.toggleMusic();
+      else if (act === 'sfx') AudioEngine.toggleSfx();
+      else if (act === 'breaker') Game.toggleBreaker();
+      else if (act === 'compute') Game.compute();
+      else if (act === 'mode') Game.setMode(btn.dataset.id);
+      else if (act === 'buy-hw') Game.buyHw(btn.dataset.id);
+      else if (act === 'toggle-hw') Game.toggleHw(btn.dataset.id);
+      else if (act === 'up-infra') Game.upInfra(btn.dataset.type);
+      else if (act === 'buy-mod') Game.buyMod(btn.dataset.id);
+      else if (act === 'claim') Game.claim(btn.dataset.id, Number(btn.dataset.reward));
+      else if (act === 'ad') AdBridge.trigger(btn.dataset.type);
+      else if (act === 'close-modal') UI.closeModal();
+    });
+
+    State.load();
+    UI.initTg();
+    Game.calcOffline();
+    UI.log('ЦОД // ОС инициализирована. Стартовый баланс $20.00', 'ok');
+    UI.renderAll();
+
+    let last = performance.now();
+    setInterval(() => {
+      const now = performance.now();
+      const dt = Math.min(1, (now - last) / 1000);
+      last = now;
+      Game.tick(dt);
+    }, 200);
+    setInterval(() => State.save(), 5000);
+  </script>
+</body>
+</html>
